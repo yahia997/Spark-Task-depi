@@ -1,0 +1,73 @@
+services:
+  spark-master-new:
+    image: bitnami/spark:latest
+    container_name: spark-master-new
+    environment:
+      - SPARK_MODE=master
+    ports:
+      - "7077:7077"
+      - "8080:8080"
+      - "4040:4040"
+    volumes:
+      - ./shared:/data
+
+  spark-worker-new:  # small pc
+    image: bitnami/spark:latest
+    container_name: spark-worker-new
+    depends_on:
+      - spark-master-new
+    environment:
+      - SPARK_MODE=worker
+      - SPARK_MASTER_URL=spark://spark-master-new:7077
+    ports:
+      - "8081:8081"
+    volumes:
+      - ./shared:/data
+
+  jupyter:
+    image: jupyter/pyspark-notebook:latest
+    container_name: jupyter
+    ports:
+      - "8888:8888"
+    environment:
+      - PYSPARK_PYTHON=python3
+      - SPARK_MASTER=spark://spark-master-new:7077
+    volumes:
+      - ./shared:/data
+    depends_on:
+      - spark-master-new
+    command: start-notebook.sh --NotebookApp.token='' --NotebookApp.password=''
+
+  namenode:
+    image: bde2020/hadoop-namenode:2.0.0-hadoop3.2.1-java8
+    container_name: namenode
+    environment:
+      - CLUSTER_NAME=local-hadoop
+      - CORE_CONF_fs_defaultFS=hdfs://namenode:9000
+    ports:
+      - "9870:9870"
+      - "9000:9000"
+    volumes:
+      - hdfs-namenode:/hadoop/dfs/name
+      - ./shared:/data
+    networks:
+      - default
+
+  datanode:  # small pc
+    image: bde2020/hadoop-datanode:2.0.0-hadoop3.2.1-java8
+    container_name: datanode
+    environment:
+      - CLUSTER_NAME=local-hadoop
+      - CORE_CONF_fs_defaultFS=hdfs://namenode:9000
+    ports:
+      - "9864:9864"
+    volumes:
+      - hdfs-datanode:/hadoop/dfs/data
+    depends_on:
+      - namenode
+    networks:
+      - default
+
+volumes:
+  hdfs-namenode:
+  hdfs-datanode:
